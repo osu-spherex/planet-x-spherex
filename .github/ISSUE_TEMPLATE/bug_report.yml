@@ -1,0 +1,31 @@
+name: Bug report
+description: Something on the site, the backend or the pipeline does not work as it should
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: A link to the view (the Share button gives one), or the file and the command you ran.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+  - type: input
+    id: env
+    attributes:
+      label: Browser and device, or OS and Python/Node version
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or error text
