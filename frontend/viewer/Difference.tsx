@@ -22,7 +22,6 @@ import {
 } from "./epochs";
 import { JULIAN_YEAR_DAYS } from "../search/stack";
 import { SkyOverlay } from "./SkyOverlay";
-import { VISIT_TEXT } from "./words";
 import styles from "./Viewer.module.css";
 
 export interface DifferenceProps {
@@ -202,7 +201,6 @@ export function Difference({ cube, mode = "linear", showCentre = true }: Differe
         </span>
       </p>
 
-      <p className={styles.legend}>{VISIT_TEXT}</p>
       {view === "difference" ? (
         <p className={styles.legend}>
           <span className={styles.swatch} style={{ background: rgb(DIFF_POS_RGB) }} /> brighter in B (where a moving

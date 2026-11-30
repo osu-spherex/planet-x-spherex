@@ -8,6 +8,7 @@
 // them for display; it never computes a measurement of its own.
 
 import { JULIAN_YEAR_DAYS } from "../search/stack";
+import { DEMO_OBJECTS } from "../lib/objects";
 
 export interface MeasureEpoch {
   epoch: number;
@@ -160,6 +161,16 @@ export async function loadMeasure(url: string, fetchImpl: typeof fetch = fetch):
 /** True unless the file says the motion is not confirmed. */
 export function motionConfirmed(m: MeasureMotion): boolean {
   return m.status === undefined || m.status === "ok";
+}
+
+/**
+ * B-18: the Measure tab starts with "Brightness over time" for the brightness examples (lib/objects.ts,
+ * kind "varies": RW Aurigae, R Draconis) and whenever the motion is not confirmed (status "unverified");
+ * otherwise the motion comes first. Only the order of the sections changes.
+ */
+export function brightnessFirst(m: Pick<Measure, "object" | "motion">): boolean {
+  const varies = DEMO_OBJECTS.some((o) => o.id === m.object && o.kind === "varies");
+  return varies || m.motion?.status === "unverified";
 }
 
 /** Valid photometry points (ok, finite flux and wavelength), for the spectrum. */
