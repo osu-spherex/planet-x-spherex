@@ -1,0 +1,21 @@
+name: Idea or improvement
+description: Suggest a feature, a better explanation, or a change to the method
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or hard today
+      description: Who runs into it and when.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you suggest
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - label: Yes, I would like to open a pull request for this

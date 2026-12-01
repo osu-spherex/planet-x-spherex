@@ -195,6 +195,28 @@ def target_parallax(object_dir, ra, dec, mjd):
     return 0.0, None
 
 
+
+def parallax_near(sources, ra, dec, mjd):
+    """The rule of target_parallax applied to a list of catalogue sources instead of an object's
+    catalog.json: (parallax in arcsec, "Gaia DR3 <id>") of the Gaia source that, moved by its own
+    proper motion to `mjd`, lies within PARALLAX_MATCH_ARCSEC of (ra, dec); (0.0, None) if none.
+    For the live /api/measure at typed positions (task C-15, backend/jobs.py). Kept identical to
+    target_parallax on purpose (backend/tests/test_live_parallax.py compares the two)."""
+    year = catalog.mjd_to_year(mjd)
+    best = None
+    for s in sources:
+        if s["cat"] != "gaia_dr3" or s.get("parallax") is None or s["parallax"] <= 0:
+            continue
+        dt = year - s["epoch"]
+        s_dec = s["dec"] + (s["pm_dec"] or 0.0) * dt / 3600.0
+        s_ra = s["ra"] + (s["pm_ra"] or 0.0) * dt / 3600.0 / np.cos(np.radians(s["dec"]))
+        sep = catalog.separation_arcsec(s_ra, s_dec, ra, dec)
+        if sep <= PARALLAX_MATCH_ARCSEC and (best is None or sep < best[0]):
+            best = (sep, s)
+    if best:
+        return float(best[1]["parallax"]), f"Gaia DR3 {best[1]['id']}"
+    return 0.0, None
+
 def judge(result):
     """("ok" | "unverified", note). Looks at how well the source is detected, whether it is where
     the target should be and whether its brightness is steady, never at the measured motion itself."""

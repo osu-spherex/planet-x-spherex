@@ -293,6 +293,18 @@ def sources_near(ra, dec, radius_arcsec=DEFAULT_RADIUS, fetch=tap_csv):
                 source=dict(archive=ARCHIVE, queried_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
 
 
+
+def gaia_near(ra, dec, radius_arcsec, fetch=tap_csv):
+    """Gaia DR3 sources only (with parallax), within `radius_arcsec` of (ra, dec), parsed like
+    sources_near. One query instead of two: the live /api/measure needs nothing but the parallax
+    (task C-15, backend/jobs.py), and must not wait for CatWISE."""
+    if not (0 <= ra < 360 and -90 <= dec <= 90):
+        raise ValueError(f"position out of range: RA {ra}, Dec {dec}")
+    if not (0 < radius_arcsec <= 600):
+        raise ValueError("radius must be between 0 and 600 arcsec")
+    sources = parse_gaia(fetch(cone_query("gaia_dr3_source", GAIA_COLUMNS, ra, dec, radius_arcsec)))
+    return [s for s in sources if s["ra"] is not None and s["dec"] is not None]
+
 def cube_centre(object_dir):
     """Centre of an object's cubes (all detectors of one object share it)."""
     for path in sorted(Path(object_dir).glob("*/cube.json")):

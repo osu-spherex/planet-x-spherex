@@ -12,6 +12,7 @@ backend never invents cube data (CLAUDE.md rule 5).
 """
 from __future__ import annotations
 
+import copy
 import importlib.util
 import inspect
 import json
@@ -440,6 +441,76 @@ def default_measurer():
     return motion_only
 
 
+# Parallax for the live measurement (task C-15, issue #103): the Gaia DR3 source the static files would
+# pick (data.measure_static.parallax_near, same rule as target_parallax), looked up at most this long.
+PARALLAX_TIMEOUT_S = 10.0
+# Gaia positions are for 2016.0; Barnard's Star has moved ~110" since, so search wide and let the
+# rule move each source by its own proper motion before the 3" match. 150" = the static catalog.json radius.
+PARALLAX_RADIUS_ARCSEC = 150.0
+_parallax_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="parallax")
+
+
+def default_parallax_lookup(ra: float, dec: float, mjd: float):
+    """(parallax arcsec, "Gaia DR3 <id>") or (0.0, None). One Gaia query, one attempt, <= 10 s."""
+    from data import catalog, measure_static  # noqa: PLC0415  (lazy: astropy)
+
+    def fetch(query):
+        return catalog.tap_csv(query, tries=1, timeout_s=PARALLAX_TIMEOUT_S)
+    sources = catalog.gaia_near(ra, dec, PARALLAX_RADIUS_ARCSEC, fetch=fetch)
+    return measure_static.parallax_near(sources, ra, dec, mjd)
+
+
+def saved_parallax(obj: str | None, ra: float, dec: float, mjd: float):
+    """(parallax arcsec, "Gaia DR3 <id>") from the catalogue saved with an example object
+    (data/cubes/<obj>/catalog.json, Gaia DR3 values, task A-14), or (0.0, None). No network.
+
+    Why: the Gaia lookup above goes through IRSA's search. When that search is down (as on
+    2026-11-15, HTTP 502 all day), the only typed positions that work at all are those served from
+    the saved image list (task C-13), and for those the job knows the example object it is near.
+    The rule is data.measure_static.target_parallax itself, the one the static files use."""
+    if not obj:
+        return 0.0, None
+    from data import listing, measure_static  # noqa: PLC0415  (lazy: numpy/astropy)
+    return measure_static.target_parallax(listing.CUBES / obj, ra, dec, mjd)
+
+
+def with_parallax(result: dict, ra: float, dec: float, lookup, saved_object: str | None = None) -> dict:
+    """Refit the motion of a live measurement with the catalogue parallax, as the static files do
+    (data/measure_static.py: target_parallax + motion.apply_parallax). Anything going wrong --
+    Gaia down or slow, no source, a failed refit -- leaves the measurement exactly as it was
+    (straight-line fit, no_parallax): the measurement never fails because of this.
+
+    `saved_object`: the example object whose saved image list served this position, if any. When
+    the live lookup gives nothing, its saved catalogue is asked instead (saved_parallax)."""
+    if not (result.get("motion") and len(result.get("epochs") or []) >= 2 and result.get("frames")):
+        return result
+    try:
+        mjd = sum(float(f["mjd"]) for f in result["frames"]) / len(result["frames"])
+        # Match Gaia against where the source WAS MEASURED, not the typed coordinate: a visitor may type
+        # a catalogue position from 2000 (Barnard's Star has moved ~4.5' since). The static files pass
+        # the target's predicted position, i.e. the same thing.
+        ep = result["epochs"]
+        n = sum(e.get("n", 1) for e in ep)
+        src_ra = sum(e["ra"] * e.get("n", 1) for e in ep) / n
+        src_dec = sum(e["dec"] * e.get("n", 1) for e in ep) / n
+        try:
+            parallax, where = _parallax_pool.submit(lookup, src_ra, src_dec, mjd).result(timeout=PARALLAX_TIMEOUT_S)
+        except Exception as e:  # noqa: BLE001  Gaia down or slow: the saved catalogue may still answer
+            log.warning("Gaia lookup for %.5f %.5f failed: %s: %s", ra, dec, type(e).__name__, e)
+            parallax, where = 0.0, None
+        if (not where or parallax <= 0) and saved_object:
+            parallax, where = saved_parallax(saved_object, src_ra, src_dec, mjd)
+        if not where or parallax <= 0:
+            return result
+        from data import motion  # noqa: PLC0415
+        refit = copy.deepcopy(result)
+        motion.apply_parallax(refit, parallax, where)
+        return refit
+    except Exception as e:  # noqa: BLE001
+        log.warning("parallax for %.5f %.5f not applied: %s: %s", ra, dec, type(e).__name__, e)
+        return result
+
+
 class MeasureJobs(CubeJobs):
     """`/api/measure` at an arbitrary position (task C-04): same downloads as /api/cube, then
     role A's measurement on the RAW cutouts (docs/ARCHITECTURE.md level L3 -- never on the cube).
@@ -453,9 +524,13 @@ class MeasureJobs(CubeJobs):
     def default_builder(self):
         return default_measurer()
 
+    parallax_lookup = staticmethod(lambda ra, dec, mjd: default_parallax_lookup(ra, dec, mjd))
+
     def _finish(self, job: Job, measurer, files: list[Path]):
         job.update(status="measuring", progress=P_DOWNLOAD, message=f"measuring the source in {len(files)} images")
         result = measurer(files, job.ra, job.dec, job.band)
+        result = with_parallax(result, job.ra, job.dec, self.parallax_lookup,
+                               saved_object=(job.listing or {}).get("listing_object"))
         result = {**result, **(job.listing or {}), **self._counts(job)}
         out = self.cube_dir(job.key)
         out.mkdir(parents=True, exist_ok=True)

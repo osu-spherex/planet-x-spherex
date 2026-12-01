@@ -28,6 +28,7 @@ import {
 import { Difference } from "./Difference";
 import { SkyOverlay } from "./SkyOverlay";
 import { Stack, type CatalogueMotion } from "./Stack";
+import { Export } from "./Export";
 import { Measure, type MeasureState } from "./Measure";
 import { measureUrlFor } from "./measureData";
 import { spectrumUrlFor } from "./spectrumData";
@@ -54,6 +55,7 @@ import {
 } from "./overlayData";
 import { meanMjd } from "./stackView";
 import styles from "./Viewer.module.css";
+import { VISIT_TEXT } from "./words";
 
 export interface ViewerProps {
   /** URL of cube.json (static file or /api/cube?...). */
@@ -81,7 +83,8 @@ type Tab = "frames" | "compare" | "stack" | "measure";
 /** One line under the tabs: what this view shows (task A-18). The longer explanations stay below the images. */
 const TAB_HINT: Record<Tab, string> = {
   frames: "Every SPHEREx image of this spot, in time order. Press Play.",
-  compare: "Later visit minus earlier. A blue and a red spot side by side = it moved.",
+  // B-18 (#95): "visit" explained where the visit selects are, just below this line.
+  compare: `Later visit minus earlier. A blue and a red spot side by side = it moved. ${VISIT_TEXT}`,
   stack: "All images added up along a motion. Faint objects appear.",
   measure: "The motion in arcseconds a year, the brightness over time, the spectrum.",
 };
@@ -260,6 +263,7 @@ export function Viewer({
             from cache{downloaded ? ` · downloaded ${downloaded}` : ""}
           </span>
         )}
+        <Export measureUrl={measureUrl === undefined ? measureUrlFor(cubeUrl) : measureUrl} measureState={measureState} band={band ?? meta.band ?? frame.band} />
       </div>
 
       <div className={styles.tabs} role="tablist" aria-label="View">

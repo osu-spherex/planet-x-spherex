@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How the tool works
+    url: https://osu-spherex.vercel.app/method
+    about: The method, the results on the five test objects and the known limits.
