@@ -64,10 +64,14 @@ export interface StackProps {
 
 /** Slider range, arcsec/yr. Same as role P's default search range (search/grid.ts, pmMax 15). */
 const PM_MAX = 15;
-const MODES: { value: StackMode; label: string }[] = [
+const MODES: { value: StackMode; label: string; title?: string }[] = [
   { value: "mean", label: "mean" },
   { value: "median", label: "median" },
-  { value: "clipped", label: "clipped mean" },
+  {
+    value: "clipped",
+    label: "Average, leaving out extreme values",
+    title: "Clipped mean: the average after dropping values far from the rest",
+  },
 ];
 
 function Plane({
@@ -306,7 +310,7 @@ export function Stack({ cube, catalogueMotion, mode = "linear", showCentre = tru
           Combine{" "}
           <select value={combine} onChange={(e) => update({ combine: e.target.value as StackMode })}>
             {MODES.map((m) => (
-              <option key={m.value} value={m.value}>
+              <option key={m.value} value={m.value} title={m.title}>
                 {m.label}
                 {m.value === autoMode ? " (suggested)" : ""}
               </option>

@@ -417,7 +417,12 @@ export function Viewer({
               <label className={styles.options}>
                 Show{" "}
                 <select value={layerMode} onChange={(e) => setLayerMode(e.target.value as LayerMode)}>
-                  <option value="moving">moving sources (pm ≥ {MOVING_PM_MIN}″/yr)</option>
+                  <option
+                    value="moving"
+                    title={`Moving sources (proper motion of at least ${MOVING_PM_MIN} arcseconds per year)`}
+                  >
+                    Sources that move at least {MOVING_PM_MIN}″ a year
+                  </option>
                   <option value="all">all sources ({ALL_SOURCES_MAX} brightest)</option>
                 </select>
               </label>
@@ -470,7 +475,12 @@ export function Viewer({
           Brightness scale{" "}
           <select value={mode} onChange={(e) => setMode(e.target.value as StretchMode)}>
             <option value="linear">linear</option>
-            <option value="asinh">asinh (shows faint detail)</option>
+            <option
+              value="asinh"
+              title="Asinh stretch: a brightness scale that makes faint details easier to see"
+            >
+              Show faint detail
+            </option>
           </select>
         </label>
         {tab === "frames" && (
