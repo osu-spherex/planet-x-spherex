@@ -91,3 +91,30 @@ describe("words for a first-time visitor (#95)", () => {
     expect(stack).toContain("No motion (0, 0)");
   });
 });
+
+describe("plain viewer control labels (#24)", () => {
+  it("uses visitor-friendly wording while keeping technical terms in titles", () => {
+    const viewer = readSrc(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "Viewer.tsx"),
+      "utf8",
+    );
+    const stack = readSrc(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "Stack.tsx"),
+      "utf8",
+    );
+
+    expect(viewer).toContain('value="asinh"');
+    expect(viewer).toContain(
+      'title="Asinh stretch: a brightness scale that makes faint details easier to see"',
+    );
+    expect(viewer).toContain("Show faint detail");
+    expect(viewer).toContain("Sources that move at least {MOVING_PM_MIN}″ a year");
+    expect(viewer).toContain(
+      "Moving sources (proper motion of at least ${MOVING_PM_MIN} arcseconds per year)",
+    );
+    expect(stack).toContain('label: "Average, leaving out extreme values"');
+    expect(stack).toContain(
+      'title: "Clipped mean: the average after dropping values far from the rest"',
+    );
+  });
+});
